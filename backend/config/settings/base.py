@@ -20,6 +20,8 @@ INSTALLED_APPS = [
     "corsheaders",
     # my apps
     "users",
+    "posts",
+    "tags",
 ]
 
 MIDDLEWARE = [
@@ -30,7 +32,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
-    "django.middleware.clickjacking.XFrameOptionMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
