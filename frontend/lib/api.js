@@ -43,62 +43,98 @@ async function refreshAccessToken() {
 }
 
 // core fetch wrapper
+async function requestSafe(endpoint, options = {}, retry = true) {
+  const token = getAccessToken();
+
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...options.headers,
+  };
+
+  const res = await fetch(`${BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  // Token expired — try refreshing once
+  if (res.status === 401 && retry) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return requestSafe(endpoint, options, false);
+    }
+    // Refresh failed — just throw, don't redirect
+    clearTokens();
+    throw { status: 401, data: { detail: "Unauthorized" } };
+  }
+
+  if (res.status === 204) return null;
+
+  const data = await res.json();
+  if (!res.ok) throw { status: res.status, data };
+  return data;
+}
+
 async function request(endpoint, options = {}, retry = true) {
-    const token = getAccessToken();
-    const headers = {
-        "Content-Type": "application/json",
-        ...(token && {Authorization: `Bearer ${token}`}),
-        ...options.headers,
-    };
+  const token = getAccessToken();
 
-    const res = await fetch(`${BASE_URL}${endpoint}`, {
-        ...options,
-        headers,
-    });
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...options.headers,
+  };
 
-    if (res.status === 401 && retry) {
-        const newToken = await refreshAccessToken();
-        if (newToken) {
-            return request(endpoint, options, false);
-        }
-        clearTokens();
-        window.location.href = "/login";
-        return;
+  const res = await fetch(`${BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (res.status === 401 && retry) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return request(endpoint, options, false);
     }
-
-    if (res.status === 204) return null; // No content
-
-    const data = await res.json();
-    if (!res.ok) {
-        throw {status: res.status, data};
+    clearTokens();
+    // Only redirect if we're in the browser
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
     }
-    return data;
+    return;
+  }
+
+  if (res.status === 204) return null;
+
+  const data = await res.json();
+  if (!res.ok) throw { status: res.status, data };
+  return data;
 }
 
 // API Functions/endpoints:
 export const auth = {
-    register: (body) => request("users/register/", {method: "POST", body: JSON.stringify(body)}),
-    login: async(body) => {
-        const data = await request("users/token/", {
-            method: "POST",
-            body: JSON.stringify(body),
-        });
-        saveTokens(data.access, data.refresh);
-        return data;
-    },
-
-    logout: () => {
-        clearTokens();
-        window.location.href = "/login";
-    },
-    me: () => request("users/me/"),
-    updateMe: (body) => request("users/me/", {method: "PATCH", body: JSON.stringify(body)}),
+  register: (body) => request("/users/register/", { method: "POST", body: JSON.stringify(body) }),
+  login: async (body) => {
+    const data = await request("/users/token/", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    saveTokens(data.access, data.refresh);
+    return data;
+  },
+  logout: () => {
+    clearTokens();
+    if (typeof window !== "undefined") window.location.href = "/login";
+  },
+  me: () => requestSafe("/users/me/"),
+  updateMe: (body) => request("/users/me/", { method: "PATCH", body: JSON.stringify(body) }),
 };
 
 export const posts = {
     list: (params = {}) => {
         const query = new URLSearchParams(params).toString();
         return request(`/posts/${query ? "?" + query : ""}`);
+    },
+    myPosts: () => {
+        return request("/posts/?mine=true");
     },
     get: (slug) => request(`/posts/${slug}/`),
     create: (body) => request("/posts/", {method: "POST", body: JSON.stringify(body)}),
@@ -115,6 +151,6 @@ export const comments = {
 };
 
 export const tags = {
-    list: () => request("tags/"),
+    list: () => request("/tags/"),
     get: (slug) => request(`/tags/${slug}/`),
 };

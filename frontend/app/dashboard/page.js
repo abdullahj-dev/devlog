@@ -11,7 +11,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    postsApi.list()
+    postsApi.myPosts()
       .then((data) => setMyPosts(data.results || []))
       .catch(() => {})
       .finally(() => setLoading(false));

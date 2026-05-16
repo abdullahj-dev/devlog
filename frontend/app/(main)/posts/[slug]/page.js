@@ -4,7 +4,6 @@ import CommentSection from "@/components/posts/CommentSection";
 
 export const revalidate = 60;
 
-// Tell Next.js which slugs to pre-build at build time
 export async function generateStaticParams() {
   try {
     const data = await postsApi.list();
@@ -14,10 +13,10 @@ export async function generateStaticParams() {
   }
 }
 
-// Dynamic metadata per post
 export async function generateMetadata({ params }) {
+  const { slug } = await params;          // ← await params
   try {
-    const post = await postsApi.get(params.slug);
+    const post = await postsApi.get(slug);
     return {
       title: post.title,
       description: post.excerpt,
@@ -28,9 +27,11 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function PostDetailPage({ params }) {
+  const { slug } = await params;          // ← await params
+
   let post;
   try {
-    post = await postsApi.get(params.slug);
+    post = await postsApi.get(slug);
   } catch {
     notFound();
   }

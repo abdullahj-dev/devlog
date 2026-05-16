@@ -1,27 +1,33 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";  // ← useParams for client
 import { posts as postsApi } from "@/lib/api";
 import PostForm from "@/components/posts/PostForm";
 import Spinner from "@/components/ui/Spinner";
 
-export default function EditPostPage({ params }) {
-  const router  = useRouter();
+export default function EditPostPage() {
+  const router        = useRouter();
+  const params        = useParams();          // ← use useParams() not props.params
+  const slug          = params.slug;
   const [post, setPost]       = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    postsApi.get(params.slug)
+    if (!slug) return;
+    postsApi.get(slug)
       .then(setPost)
       .catch(() => router.replace("/dashboard"));
-  }, [params.slug, router]);
+  }, [slug, router]);
 
   async function handleSubmit(formData) {
     setLoading(true);
     try {
-      await postsApi.update(params.slug, formData);
+      await postsApi.update(slug, formData);
       router.push("/dashboard");
+    } catch (err) {
+      // Re-throw so PostForm can show field errors
+      throw err;
     } finally {
       setLoading(false);
     }
